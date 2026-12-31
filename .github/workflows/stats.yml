@@ -1,0 +1,37 @@
+name: Activity images
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stats
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Draw the images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/stats.py "$GITHUB_REPOSITORY_OWNER" "$RUNNER_TEMP/stats"
+
+      # The branch "output" holds only the latest images, so "main" gets no daily commits.
+      - name: Publish the images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan output
+          cp "$RUNNER_TEMP"/stats/*.svg .
+          git add -- *.svg
+          git commit -m "Update the activity images"
+          git push --force origin output
